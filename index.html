@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Start</title>
+<meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#ffffff">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" type="image/png" href="icon.png">
+<style>
+:root{color-scheme:light}
+body{margin:0;background:#fff;color:#000;font:16px/1.5 system-ui,-apple-system,sans-serif}
+#tor{max-width:340px;margin:22vh auto 0;padding:0 20px;display:grid;gap:12px}
+#tor[hidden]{display:none}
+#tor input,#tor button{font:inherit;font-size:17px;box-sizing:border-box;width:100%;min-height:52px;border:1px solid #000;border-radius:12px;background:#fff;color:#000;padding:0 14px}
+#tor button:disabled{opacity:.4}
+#tor p{margin:0;min-height:1.5em}
+</style></head><body>
+<form id="tor" hidden><label for="wort">Passwort</label><input id="wort" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required><button id="auf">Öffnen</button><p id="nein" role="alert"></p></form>
+<script>{
+const SALZ='AZC+m/IcMxKvXhMF3C+jqA==',RUNDEN=600000,ORT='k:'+location.pathname.replace(/[^/]*$/,'');
+const roh=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)),text=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};
+const merk={get(){try{return localStorage.getItem(ORT)}catch{return null}},set(v){try{v?localStorage.setItem(ORT,v):localStorage.removeItem(ORT)}catch{}}};
+const $=i=>document.getElementById(i),S=crypto.subtle;let key=null;
+const nimm=b=>S.importKey('raw',b,'AES-GCM',false,['encrypt','decrypt']);
+const laden=async n=>{const a=await fetch(n,{cache:'no-cache'});if(!a.ok)throw Error('netz');return roh((await a.text()).trim())};
+const oeffne=async(b,k)=>new TextDecoder().decode(await S.decrypt({name:'AES-GCM',iv:b.subarray(0,12)},k,b.subarray(12)));
+window.tresor={lesen:async n=>oeffne(await laden(n),key),
+ packen:async t=>{const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await S.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(t))),b=new Uint8Array(12+c.length);b.set(iv);b.set(c,12);return text(b)}};
+const zeige=t=>{const d=JSON.parse(t);document.title=d.titel;const s=document.createElement('style');s.textContent=d.css;document.head.append(s);document.body.innerHTML=d.html;
+ for(const j of d.js){const x=document.createElement('script');x.textContent=j;document.body.append(x)}};
+const versuch=async b=>{const p=await laden('a.txt'),k=await nimm(b);let t;try{t=await oeffne(p,k)}catch{return false}key=k;merk.set(text(b));zeige(t);return true};
+const frage=m=>{$('tor').hidden=false;$('nein').textContent=m||''};
+$('tor').onsubmit=async e=>{e.preventDefault();$('auf').disabled=true;$('nein').textContent='Einen Moment …';
+ try{const w=$('wort').value.toLowerCase().replace(/[^a-z0-9]/g,''),g=await S.importKey('raw',new TextEncoder().encode(w),'PBKDF2',false,['deriveBits']);
+  const b=new Uint8Array(await S.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:roh(SALZ),iterations:RUNDEN},g,256));
+  if(await versuch(b))return;frage('Das Passwort stimmt nicht.')}catch{frage('Keine Verbindung. Bitte versuche es noch einmal.')}
+ $('auf').disabled=false};
+(async()=>{const m=merk.get();if(!m)return frage();try{if(await versuch(roh(m)))return;merk.set();frage()}catch{frage('Keine Verbindung. Bitte lade die Seite neu.')}})();
+}</script></body></html>
